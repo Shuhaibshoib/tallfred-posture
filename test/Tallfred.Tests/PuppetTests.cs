@@ -42,6 +42,21 @@ public class PuppetTests
         }
         Assert.Null(p.Hit(4, 4)); Assert.Equal("base", p.Hit(110, 230));
     }
+    static View Seen(Live l, string status = "tall", double tension = 1, string? reason = null) => new() { Status = status, Tension = tension, Live = l, Reason = reason };
+    static Figure After(View v) { using var s = new Sitter(); s.Set(v); double t = 0; for (; t < 6 && s.Advance(0.03); t += 0.03) { } Assert.True(t < 4, "never still"); var f = new Figure(); f.Set(Sitter.Pose(v.Live ?? default)); return f; }
+    [Fact]
+    public void The_person_sits_as_you_sit_and_then_stays_still()
+    {
+        var up = After(Seen(default));
+        Assert.True(After(Seen(new(1, 0, 0, 0, 0, 0)))[Joint.Crown].Y < up[Joint.Crown].Y - 0.08f, "head down");
+        Assert.True(After(Seen(new(0, 0, 1, 0, 0, 0)))[Joint.Head].Z > up[Joint.Head].Z + 0.12f, "leaning in");
+        Assert.True(After(Seen(new(0, 0, 0, 1, 0, 0)))[Joint.Pelvis].Z > up[Joint.Pelvis].Z + 0.08f, "sliding down");
+        // Like a mirror. The figure faces the viewer, so its -X is the left of the picture.
+        Assert.True(After(Seen(new(0, 0, 0, 0, 1, 0)))[Joint.Head].X < up[Joint.Head].X - 0.1f, "leaning to their left"); Assert.True(After(Seen(new(0, 0, 0, 0, 0, 45)))[Joint.Nose].X < up[Joint.Nose].X - 0.04f, "turning to their left");
+        using var s = new Sitter(); s.Set(Seen(default)); while (s.Advance(0.03)) { }
+        Assert.False(s.Set(Seen(new(0.04f, 0, 0.03f, 0, 0, 3)))); Assert.False(s.Advance(0.03));                // the camera's shake moves nothing
+        s.Set(Seen(default, "away")); Assert.True(s.Gone); s.Set(Seen(default)); Assert.False(s.Gone);
+    }
     [Fact]
     public void Always_comes_to_rest()
     {

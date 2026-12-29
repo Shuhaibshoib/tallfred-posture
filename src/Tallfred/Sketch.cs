@@ -25,6 +25,8 @@ sealed partial class Sketch : Grid
     Microsoft.UI.Dispatching.DispatcherQueueTimer? timer;
     /// <summary>Seconds between pictures.</summary>
     public double Beat = 0.015;
+    /// <summary>The most pixels to draw along the longer side. Windows enlarges the result on the graphics chip, which costs next to nothing.</summary>
+    public double Most = double.MaxValue;
     /// <summary>Set to false in Step when nothing has changed since the last picture.</summary>
     public bool Fresh = true;
 
@@ -64,7 +66,7 @@ sealed partial class Sketch : Grid
     public void Paint()
     {
         if (XamlRoot == null || ActualWidth < 1 || ActualHeight < 1) return;
-        double s = XamlRoot.RasterizationScale;
+        double s = Math.Min(XamlRoot.RasterizationScale, Most / Math.Max(ActualWidth, ActualHeight));
         int w = (int)Math.Round(ActualWidth * s), h = (int)Math.Round(ActualHeight * s);
         if (canvas == null || canvas.Width != w || canvas.Height != h)
         {

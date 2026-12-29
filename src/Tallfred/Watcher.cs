@@ -25,6 +25,8 @@ sealed class Watcher : IDisposable
     public volatile bool Eager;
     /// <summary>Someone is sitting steadily and well, so there is no hurry.</summary>
     public volatile bool Steady;
+    /// <summary>A figure is mirroring them, so look a little more often.</summary>
+    public volatile bool Mirrored;
     /// <summary>The camera in use, known once it has opened.</summary>
     public volatile string? Camera;
 
@@ -48,7 +50,7 @@ sealed class Watcher : IDisposable
                     sample(someone ? [.. points] : null);
                 }
                 else if (++blank > 60) throw new CameraTrouble("busy");
-                await Task.Delay(blank > 0 ? 100 : Eager ? 150 : Steady ? 2500 : 600, stop.Token);
+                await Task.Delay(blank > 0 ? 100 : Eager ? 150 : Steady ? Mirrored ? 1000 : 2500 : Mirrored ? 300 : 600, stop.Token);
             }
         }
         catch (OperationCanceledException) { }

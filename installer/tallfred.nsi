@@ -22,16 +22,35 @@ VIAddVersionKey LegalCopyright ""
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; Asks a running Tallfred to save and close, then waits until its file is free, for up to 15 seconds.
+!macro CloseTallfred
+  !define ID ${__LINE__}
+  IfFileExists "$INSTDIR\Tallfred.exe" 0 closed_${ID}
+  ExecWait '"$INSTDIR\Tallfred.exe" --quit'
+  StrCpy $0 0
+  wait_${ID}:
+    Sleep 300
+    ClearErrors
+    FileOpen $1 "$INSTDIR\Tallfred.exe" a
+    IfErrors 0 free_${ID}
+    IntOp $0 $0 + 1
+    IntCmp $0 50 closed_${ID} wait_${ID} closed_${ID}
+  free_${ID}:
+    FileClose $1
+    Sleep 300
+  closed_${ID}:
+  !undef ID
+!macroend
+
 Section
-  IfFileExists "$INSTDIR\Tallfred.exe" 0 +3
-    ExecWait '"$INSTDIR\Tallfred.exe" --quit'
-    Sleep 1200
+  !insertmacro CloseTallfred
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Tallfred.lnk" "$INSTDIR\Tallfred.exe"
   CreateShortcut "$DESKTOP\Tallfred.lnk" "$INSTDIR\Tallfred.exe"
   WriteRegStr HKCU "${KEY}" DisplayName "Tallfred"
+  WriteRegStr HKCU "${KEY}" Publisher "Tallfred contributors"
   WriteRegStr HKCU "${KEY}" DisplayVersion "${VERSION}"
   WriteRegStr HKCU "${KEY}" DisplayIcon "$INSTDIR\Tallfred.exe"
   WriteRegStr HKCU "${KEY}" InstallLocation "$INSTDIR"
@@ -43,8 +62,7 @@ Section
 SectionEnd
 
 Section Uninstall
-  ExecWait '"$INSTDIR\Tallfred.exe" --quit'
-  Sleep 1200
+  !insertmacro CloseTallfred
   ; Only the files Tallfred installed, by name. Beads and settings in %APPDATA%\Tallfred are left alone.
   !include "${LIST}"
   Delete "$INSTDIR\Uninstall.exe"

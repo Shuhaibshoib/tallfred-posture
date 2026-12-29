@@ -18,6 +18,8 @@ public sealed class Stage3 : IDisposable
     public Palette Look = Palette.Light;
     /// <summary>Sets how red the problem looks, 0 to 1, instead of letting the step decide. For drawing demos.</summary>
     public float? Tint;
+    /// <summary>The most pixels to draw along either side.</summary>
+    public float Sharp = 820;
     /// <summary>Whose settings say how the person looks.</summary>
     public Settings? Person;
     /// <summary>Degrees the viewer has turned the figure by dragging.</summary>
@@ -46,6 +48,15 @@ public sealed class Stage3 : IDisposable
         Show(g, w, h, guide.Plumb);
     }
 
+    /// <summary>The live figure: any pose, on a chair.</summary>
+    public void Draw(Graphics g, float w, float h, in BodyPose pose, Shot shot, Zone[] zones, float wrong, float right, bool empty)
+    {
+        body.Blades = 0.3f; body.Set(pose); Aim(shot);
+        Scene(Room.Chair, DeskState.Right, right > 0 ? Whole : zones, wrong, right, false, empty); marks.Clear(); Show(g, w, h, false);
+    }
+    static readonly Zone[] Whole = [new(Joint.Chest, 0.5f), new(Joint.Neck, 0.2f)];
+    public (PointF At, float Size) HeadAt(float w, float h) { cam.Aim(w, h); var c = body[Joint.Head]; var a = cam.Spot(c); return (a, Math.Abs(cam.Spot(c + cam.Up * 0.13f).Y - a.Y) * 2); }
+
     /// <summary>The desk page: a person at a desk where anything still wrong is shown wrong.</summary>
     public void Draw(Graphics g, float w, float h, DeskState d)
     {
@@ -62,11 +73,11 @@ public sealed class Stage3 : IDisposable
 
     void Aim(Shot s) { cam.Yaw = s.Yaw + Spin; cam.Pitch = s.Pitch; cam.Tall = s.Tall; cam.Target = new(s.X, s.Y, s.Z); }
 
-    void Scene(Room room, DeskState d, Zone[] zones, float wrong, float right, bool band)
+    void Scene(Room room, DeskState d, Zone[] zones, float wrong, float right, bool band, bool empty = false)
     {
         mesh.Clear();
         Vector3 coral = Rgb(Look.Coral), green = Rgb(Look.Check);
-        body.Build(mesh, Figure.Dress.For(Look, Person), (part, p, paint) =>
+        if (!empty) body.Build(mesh, Figure.Dress.For(Look, Person), (part, p, paint) =>
         {
             float near = 0; foreach (var z in zones) if (Takes(z.At, part)) near = Math.Max(near, Smooth((1 - Vector3.Distance(p, body[z.At]) / z.Reach) * 1.9f));
             if (near <= 0) return paint;
@@ -94,14 +105,14 @@ public sealed class Stage3 : IDisposable
             Pole(new Vector3(x0, top, z0) - face * 2, new Vector3(x0, y0 - 0.05f, z0) - face * 2, 0.014f, metal); mesh.Box(new Vector3(x0, top + 0.006f, z0) - face, yaw, new(0.11f, 0.006f, 0.07f), metal);
         }
         if (band) for (int i = 0; i < 2; i++) { var hand = body[Joint.HandL + i]; Pole(room is Room.Chair or Room.Stool ? new(hand.X > 0 ? 0.215f : -0.215f, 0.452f, 0.03f) : new(hand.X > 0 ? 0.10f : -0.10f, 0.016f, 0.02f), hand, 0.0075f, coral); }
-        Mat(room);
+        Mat(room, empty);
     }
 
     static bool Takes(Joint at, Part part) => at switch
     {
         Joint.SideL or Joint.SideR or Joint.BladeL or Joint.BladeR or Joint.Back => part == Part.Trunk,
         Joint.ShoulderL or Joint.ShoulderR => part is Part.Trunk or Part.Arm,
-        Joint.Neck => part is Part.Neck or Part.Trunk, Joint.Head => part == Part.Head, _ => part is Part.Leg or Part.Trunk,
+        Joint.Chest => part is Part.Trunk or Part.Arm, Joint.Neck => part is Part.Neck or Part.Trunk, Joint.Head => part == Part.Head, _ => part is Part.Leg or Part.Trunk,
     };
 
     void Pole(Vector3 a, Vector3 b, float r, Vector3 paint)
@@ -127,17 +138,17 @@ public sealed class Stage3 : IDisposable
     }
 
     /// <summary>A round mat, darker where the feet and chair rest on it.</summary>
-    void Mat(Room room)
+    void Mat(Room room, bool empty)
     {
         float r = room == Room.Desk ? 0.92f : room == Room.Open ? 0.50f : 0.62f, cz = room == Room.Desk ? 0.34f : room == Room.Open ? 0.02f : 0.10f; var paint = room == Room.Desk ? Vector3.Lerp(Rgb(Look.Sky), Rgb(Look.Cobalt), 0.20f) * 0.94f : Rgb(Look.Cobalt) * 0.92f; int first = mesh.At.Count; const int n = 56;
-        Span<(Vector2 At, float R, float K)> dark = [Under(Joint.FootL), Under(Joint.FootR), room == Room.Open ? (new(body[Joint.Pelvis].X, body[Joint.Pelvis].Z), 0.30f, 0.30f) : (new(0, 0), 0.30f, 0.62f), room == Room.Desk ? (new(0, 0.70f), 0.52f, 0.38f) : (default, 1, 0)];
+        Span<(Vector2 At, float R, float K)> dark = [empty ? default : Under(Joint.FootL), empty ? default : Under(Joint.FootR), room == Room.Open ? (new(body[Joint.Pelvis].X, body[Joint.Pelvis].Z), 0.30f, 0.30f) : (new(0, 0), 0.30f, 0.62f), room == Room.Desk ? (new(0, 0.70f), 0.52f, 0.38f) : (default, 1, 0)];
         (Vector2, float, float) Under(Joint j) { var f = body[j]; float up = Math.Max(0, f.Y - 0.085f); return (new(f.X, f.Z + 0.05f), 0.13f + up * 0.4f, 0.62f / (1 + up * 6)); }
         float[] ring = [0.02f, 0.12f, 0.2f, 0.28f, 0.36f, 0.44f, 0.52f, 0.6f, 0.68f, 0.76f, 0.84f, 0.92f, 0.985f, 1, 1];
         for (int i = ring.Length - 1; i >= 0; i--)
             for (int j = 0; j < n; j++)
             {
                 var (s, c) = MathF.SinCos(j * MathF.Tau / n); var p = new Vector2(c, s) * (r * ring[i]) + new Vector2(0, cz); float shade = 1;
-                foreach (var (a, size, k) in dark) shade *= 1 - k * MathF.Exp(-Vector2.DistanceSquared(p, a) / (size * size) * 1.6f);
+                foreach (var (a, size, k) in dark) if (k > 0) shade *= 1 - k * MathF.Exp(-Vector2.DistanceSquared(p, a) / (size * size) * 1.6f);
                 mesh.At.Add(new(p.X, i == ring.Length - 1 ? -0.045f : i == ring.Length - 2 ? -0.008f : 0, p.Y)); mesh.Normal.Add(default); mesh.Paint.Add(paint * shade);
             }
         mesh.Skin(first, ring.Length, n, Vector3.UnitY);
@@ -185,7 +196,7 @@ public sealed class Stage3 : IDisposable
     void Show(Graphics g, float w, float h, bool plumb)
     {
         // Never more than about a megapixel: beyond that nobody can see the difference, but the processor can.
-        float scale = g.Transform.Elements[0]; scale = Math.Min(scale, Math.Min(820 / h, 820 / w));
+        float scale = g.Transform.Elements[0]; scale = Math.Min(scale, Math.Min(Sharp / h, Sharp / w));
         int pw = Math.Max(1, (int)(w * scale)), ph = Math.Max(1, (int)(h * scale));
         render.Begin(pw, ph); render.Draw(mesh, cam);
         var st = g.Save(); g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.SmoothingMode = SmoothingMode.AntiAlias;

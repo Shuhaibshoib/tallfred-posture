@@ -124,6 +124,20 @@ public static class Posture
         return upright with { Fit = new(Gain("drop"), Gain("close"), Gain("neck"), Gain("forward"), Gain("lean")) };
     }
 
+    /// <summary>The same signs with their directions, for a figure that sits as they sit.</summary>
+    public static Live Now(Features f, Baseline b)
+    {
+        float neck = 0, forward = 0, close = 0, drop = 0, side = 0;
+        Measure(f, b, (sign, v) =>
+        {
+            float k = (float)Math.Clamp(v * (b.Fit?.Of(sign) ?? 1), 0, 1.3); k = k < 0.12f ? 0 : (k - 0.12f) / 0.88f;      // the camera's own shake
+            switch (sign) { case "neck": neck = k; break; case "forward": forward = k; break; case "close": close = Math.Max(close, k); break; case "drop": drop = k; break; }
+        });
+        if (f.Shoulders && b.Shoulders && f.S > b.S * 0.7) side = (float)Math.Clamp(((f.Slope - b.Slope) / 16 + (f.Offset - b.Offset) / 0.35) / 1.5, -1.3, 1.3);
+        float turn = (float)Math.Clamp((f.Yaw - b.Yaw) * 60, -70, 70);
+        return new(neck, forward, close, drop, Math.Abs(side) < 0.15f ? 0 : side, Math.Abs(turn) < 7 ? 0 : turn);
+    }
+
     /// <summary>Each sign of a slouch, where 1 means plainly slumped for most people.</summary>
     static void Measure(Features f, Baseline b, Action<string, double> Weigh)
     {

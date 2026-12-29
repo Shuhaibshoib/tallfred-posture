@@ -18,6 +18,8 @@ sealed unsafe class Overlay : IDisposable
     readonly WndProc proc;
     readonly nint hwnd, dc;
     readonly Puppet puppet = new();
+    Sitter? person;             // takes the giraffe's place when someone prefers a 3D person
+    View? last;
     readonly Action<string> act;
     readonly Stopwatch clock = Stopwatch.StartNew();
     nint bitmapHandle, oldBitmap;
@@ -35,12 +37,12 @@ sealed unsafe class Overlay : IDisposable
     public Spot? Anchor { get; private set; }
     double size; bool hidden;
     /// <summary>1 is the usual size.</summary>
-    public double Size { set { value = Math.Clamp(value, 0.5, 2); if (value == size) return; size = value; Place(); } }
+    double Size { set { value = Math.Clamp(value, 0.5, 2); if (value == size) return; size = value; Place(); } }
     public bool Hidden { set { if (value == hidden) return; hidden = value; ShowWindow(hwnd, value ? 0 : 4); } }
 
-    public Overlay(Spot? anchor, bool dark, double size, Action<string> act)
+    public Overlay(Spot? anchor, bool dark, Settings settings, Action<string> act)
     {
-        this.act = act; this.size = Math.Clamp(size, 0.5, 2); Anchor = anchor; this.dark = dark;
+        this.act = act; size = Math.Clamp(settings.Size, 0.5, 2); Cast(settings); Anchor = anchor; this.dark = dark;
         puppet.Look = dark ? Palette.Dark : Palette.Light; puppet.Calm = AnimationsOff();
         proc = Handle;
         hwnd = Native.Window("TallfredOverlay", WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, WS_POPUP, proc);
@@ -49,6 +51,15 @@ sealed unsafe class Overlay : IDisposable
         ShowWindow(hwnd, 4);
         Wake(); NextBlink();
     }
+
+    void Cast(Settings s)
+    {
+        if (s.Buddy != "person") { person?.Dispose(); person = null; return; }
+        person ??= new Sitter(); person.Person = s; person.Calm = puppet.Calm; person.Look = puppet.Look;
+        if (last != null) person.Set(last);
+    }
+    /// <summary>New settings: who to show, how they look and how large.</summary>
+    public void Dress(Settings s) { Cast(s); Size = s.Size; Paint(); Wake(); }
 
     static PrivateFontCollection LoadFonts()
     {
@@ -85,7 +96,7 @@ sealed unsafe class Overlay : IDisposable
 
     /* ---- what it shows ---- */
 
-    public void Theme(bool dark) { this.dark = dark; puppet.Look = dark ? Palette.Dark : Palette.Light; puppet.Calm = AnimationsOff(); Paint(); }
+    public void Theme(bool dark) { this.dark = dark; puppet.Look = dark ? Palette.Dark : Palette.Light; puppet.Calm = AnimationsOff(); if (person != null) { person.Look = puppet.Look; person.Calm = puppet.Calm; } Paint(); }
 
     public void Show(View v)
     {
@@ -93,26 +104,27 @@ sealed unsafe class Overlay : IDisposable
         var b = asleep ? null : v.Bubble;
         // Never flop onto the speech bubble.
         double side = b != null ? (bubbleLeft ? 1 : -1) : -v.Side;
-        bool moved = puppet.Set(asleep ? 0.12 : v.Tension, side);
+        last = v; bool moved = person?.Set(v) ?? puppet.Set(asleep ? 0.12 : v.Tension, side);
         if (b != bubble) { bubble = b; hot = -1; Paint(); }
         if (moved) Wake();
     }
-    public void Cheer() { puppet.Cheer(); Wake(); }
+    public void Cheer() { puppet.Cheer(); person?.Cheer(); Wake(); }
 
     void Wake()
     {
         if (moving) return;
         moving = true; prev = clock.ElapsedMilliseconds;
-        SetTimer(hwnd, Animate, 16, 0);
+        SetTimer(hwnd, Animate, person != null ? 45u : 16u, 0);
     }
     void NextBlink() => SetCoalescableTimer(hwnd, Blinker, (uint)(puppet.NextBlink() * 1000), 0, 500);
 
     void Frame()
     {
         long now = clock.ElapsedMilliseconds;
-        puppet.Advance((now - prev) / 1000.0); prev = now;
+        double dt = (now - prev) / 1000.0; prev = now; bool more = person?.Advance(dt) ?? false;
+        if (person == null) { puppet.Advance(dt); more = puppet.Alive; }
         Paint();
-        if (!puppet.Alive) { moving = false; KillTimer(hwnd, Animate); }
+        if (!more) { moving = false; KillTimer(hwnd, Animate); }
     }
 
     void Paint()
@@ -122,7 +134,8 @@ sealed unsafe class Overlay : IDisposable
         {
             g.Clear(Color.Transparent);
             g.ScaleTransform((float)scale, (float)scale);
-            puppet.Draw(g, bubbleLeft ? W - Figure : 0, 0, Figure, H);
+            if (person == null) puppet.Draw(g, bubbleLeft ? W - Figure : 0, 0, Figure, H);
+            else { var st = g.Save(); g.TranslateTransform(bubbleLeft ? W - Figure : 0, 0); person.Draw(g, Figure, H); g.Restore(st); }
             buttons.Clear();
             if (bubble != null) DrawBubble(g, bubble);
         }
@@ -161,14 +174,14 @@ sealed unsafe class Overlay : IDisposable
 
     (float X, float Y) At(nint l) => ((short)(l & 0xFFFF) / (float)scale, (short)(l >> 16 & 0xFFFF) / (float)scale);
     int ButtonAt(float x, float y) => bubble == null ? -1 : buttons.FindIndex(b => b.Box.Contains(x, y));
-    string? HitAt(float x, float y) => bubble != null && bubbleBox.Contains(x, y) ? "say" : puppet.Hit(x, y);
+    string? HitAt(float x, float y) => bubble != null && bubbleBox.Contains(x, y) ? "say" : person != null ? "body" : puppet.Hit(x, y);         // Windows only sends clicks that land on something drawn
 
     nint Handle(nint h, uint m, nint w, nint l)
     {
         switch (m)
         {
             case WM_TIMER when w == Animate: Frame(); return 0;
-            case WM_TIMER when w == Blinker: puppet.Blink(); Wake(); NextBlink(); return 0;
+            case WM_TIMER when w == Blinker: if (person == null) { puppet.Blink(); Wake(); } NextBlink(); return 0;
             case WM_LBUTTONDOWN:
                 {
                     var (x, y) = At(l);
@@ -212,7 +225,7 @@ sealed unsafe class Overlay : IDisposable
     public void Dispose()
     {
         KillTimer(hwnd, Animate); KillTimer(hwnd, Blinker);
-        DestroyWindow(hwnd); canvas?.Dispose();
+        DestroyWindow(hwnd); canvas?.Dispose(); person?.Dispose();
         SelectObject(dc, oldBitmap); DeleteObject(bitmapHandle); DeleteDC(dc);
     }
 }

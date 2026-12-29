@@ -155,6 +155,14 @@ public class PostureTests
         Assert.Null(Posture.LearnSlouch(Body.Base, [null, null, Body.F(new(Neck: 0.6))], out why)); Assert.Equal("unseen", why);
     }
     [Fact]
+    public void What_the_camera_sees_becomes_a_pose()
+    {
+        Live N(Pose p) => Posture.Now(Body.F(p), Body.Base);
+        Assert.Equal(default, N(new())); Assert.True(N(new(Neck: 0.7)).Neck > 0.7); Assert.True(N(new(Dy: 0.2)).Drop > 0.7); Assert.True(N(new(Zoom: 1.45, Dy: -0.02)).Close > 0.7);
+        Assert.True(N(new(Roll: 0.06)).Side > 0.4); Assert.True(N(new(Roll: -0.06)).Side < -0.4); Assert.True(N(new(Yaw: 0.5)).Turn > 15); Assert.True(N(new(Yaw: -0.5)).Turn < -15);
+        var s = Sim.Camera(); s.Run(0.2, pose: _ => new(Neck: 0.7)); Assert.True(s.S.View(s.T).Live!.Value.Neck > 0.6); s.Do("pause"); Assert.Null(s.S.View(s.T).Live);
+    }
+    [Fact]
     public void Signs_can_be_switched_off()
     {
         var lean = Body.F(new(Roll: 0.06)); Assert.Equal("lean", Posture.Compare(lean, Body.Base).Reason); Assert.Equal(0, Posture.Compare(lean, Body.Base, 1, "lean").Value);

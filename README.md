@@ -18,6 +18,7 @@ Tallfred is a wooden push-puppet giraffe who lives in the corner of your screen.
 - **Private.** No account, no cloud, no networking code at all. Pictures are never saved, shown or sent.
 - **Light.** A 17 MB installer. With the camera on it used about 95 MB of memory and 3% of one processor core on the test PC. No graphics card needed.
 - **Yours.** He learns your own upright and your own slouch, so your height, build, chair and camera angle don't matter.
+- **Live.** Prefer people to giraffes? Swap him for a 3D person who sits the way you sit, as you move: leaning, turning, slumping, or an empty chair when you leave.
 - **Clear.** A 3D figure shows how to fix exactly what Tallfred noticed, step by step.
 - **Free and open source,** under the MIT License.
 
@@ -43,7 +44,7 @@ You need 64-bit Windows 11. Tallfred isn't code-signed yet, so Windows may show 
 | A lean or tilt that is normal for you | Untick anything you don't want watched. |
 | Wheelchair user, or a quiet office | *Seated only* keeps every movement in the chair. |
 
-You can also change how strict Tallfred is, when and how often it speaks up, how long breaks last, how big it is, and what the person in the guides looks like. Tallfred hides itself and stays quiet during presentations and full-screen films.
+You can also change how strict Tallfred is, when and how often it speaks up, how long breaks last, how big it is, and what the 3D person looks like. Tallfred hides itself and stays quiet during presentations and full-screen films.
 
 **How well tested is this?** Tried on a real webcam at a desk with the camera to one side of the main monitor. Three screens, docking and seated movements are tested in software only. If your desk is different, a [desk report](../../issues/new/choose) helps a lot.
 

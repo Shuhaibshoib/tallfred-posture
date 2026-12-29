@@ -10,7 +10,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Tallfred</Product>
     <Description>Tallfred, the posture giraffe. It slumps when you do, and sits up when you do.</Description>
     <NeutralLanguage>en-US</NeutralLanguage>

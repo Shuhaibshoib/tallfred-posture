@@ -45,6 +45,20 @@ public record struct BodyPose
         for (int i = 0; i < x.Length; i++) x[i] += (y[i] - x[i]) * t;
         return a;
     }
+    /// <summary>Moves p by part of the way that leads from one pose to another.</summary>
+    public static BodyPose Add(BodyPose p, BodyPose from, BodyPose to, float k)
+    {
+        var x = Numbers(ref p); var a = Numbers(ref from); var b = Numbers(ref to);
+        for (int i = 0; i < x.Length; i++) x[i] += (b[i] - a[i]) * k;
+        return p;
+    }
+    /// <summary>The largest difference in any one number.</summary>
+    public static float Apart(BodyPose a, BodyPose b)
+    {
+        var x = Numbers(ref a); var y = Numbers(ref b); float most = 0;
+        for (int i = 0; i < x.Length; i++) most = Math.Max(most, Math.Abs(x[i] - y[i]));
+        return most;
+    }
     /// <summary>The same pose with left and right swapped.</summary>
     public BodyPose Mirror() => this with { X = -X, Roll = -Roll, Yaw = -Yaw, Side = -Side, Twist = -Twist, Turn = -Turn, Tip = -Tip, L = R, R = L, FootL = FootR, FootR = FootL };
     /// <summary>The same arm on both sides.</summary>

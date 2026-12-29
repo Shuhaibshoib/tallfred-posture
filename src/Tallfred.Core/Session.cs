@@ -26,6 +26,8 @@ public sealed record Settings
     public bool Seated { get; set; }
     /// <summary>Hide Tallfred and hold its reminders while something fills the screen.</summary>
     public bool HushFullScreen { get; set; } = true;
+    /// <summary>Who sits on the desktop: "giraffe" or "person".</summary>
+    public string Buddy { get; set; } = "giraffe";
     /// <summary>Size of the desktop Tallfred.</summary>
     public double Size { get; set; } = 1;
     /// <summary>Standing height in centimetres, for the desk measurements. Never needed for tracking.</summary>
@@ -86,6 +88,8 @@ public sealed class View
     public string? Advice { get; set; }
     /// <summary>What the advice is about: neck, forward, close, drop or lean.</summary>
     public string? Reason { get; set; }
+    /// <summary>How they sit right now, while the camera can tell.</summary>
+    public Live? Live { get; set; }
     public string Sensor { get; set; } = "off";
     public double NextBreakMs { get; set; }
     public double PausedMs { get; set; }
@@ -148,6 +152,7 @@ public sealed class Session
     /// <summary>Where they last settled, for each screen, so that turning to the other one isn't a shift.</summary>
     readonly Dictionary<Baseline, Features> anchors = [];
     int moved;
+    Live? live;
 
     public Session(long now, Settings? settings = null, Baseline? baseline = null, Dictionary<string, Day>? days = null, Dictionary<string, bool>? desk = null)
     {
@@ -208,6 +213,7 @@ public sealed class Session
         if (Uprights.Count == 0) return;
         var b = Posture.Match(f, Uprights);
         Tracker.Push(f, b, Settings.Sensitivity, now, Settings.Ignore);
+        live = live is { } was && lastSample is { } at ? Live.Mix(was, Posture.Now(f, b), (float)(1 - Math.Exp(-(now - at) / 550.0))) : Posture.Now(f, b);         // evens out the camera's shake
         lastSample = now;
         if (Tracker.State == "tall" && Bubble?.Kind == "nudge") { Bubble = null; Events.Enqueue("recovered"); }
         // A shift is a settled move to a different position, in shoulder widths.
@@ -349,7 +355,7 @@ public sealed class Session
     public void UseSetup(IEnumerable<Baseline> uprights, long now)
     {
         Uprights = [.. uprights.Where(b => b.Engine == Posture.Engine)];
-        Tracker.Reset(); anchors.Clear(); moved = 0; lastShift = now; slackMs = 0;
+        Tracker.Reset(); anchors.Clear(); moved = 0; live = null; lastShift = now; slackMs = 0;
         if (Bubble?.Kind == "setup" && Uprights.Count > 0) Bubble = null;
     }
 
@@ -358,18 +364,18 @@ public sealed class Session
     public View View(long now)
     {
         double tension = 1, loosen = Math.Clamp(1 - 0.72 * (SitMs / (Settings.BreakEvery * Min)), 0.28, 1);
-        string status;
+        string status; Live? sits = null;
         if (Settings.Mode == null) status = "new";
         else if (Paused(now)) status = "paused";
         else if (Away) status = "away";
         else if (CameraOn && Sensor != "ok") { status = Sensor is "starting" or "off" ? "starting" : "sensor"; tension = loosen; }
         else if (CameraOn && Uprights.Count == 0) status = "uncalibrated";
         else if (Hidden(now)) { status = "unseen"; tension = loosen; }
-        else if (Tracking) { status = Tracker.State; tension = Tracker.Tension; }
+        else if (Tracking) { status = Tracker.State; tension = Tracker.Tension; sits = live; }
         else { status = "timer"; tension = loosen; }
         return new View
         {
-            Status = status, Tension = tension, Side = Tracking ? Tracker.Side : 0.4, Advice = AdviceNow, Reason = Tracker.Reason, Sensor = Sensor,
+            Status = status, Tension = tension, Side = Tracking ? Tracker.Side : 0.4, Advice = AdviceNow, Reason = Tracker.Reason, Live = sits, Sensor = Sensor,
             NextBreakMs = Math.Max(0, dueAt - SitMs), PausedMs = Math.Max(0, PausedUntil - now), Bubble = Bubble, OnBreak = OnBreak,
             HasBaseline = Uprights.Count > 0, Screens = Screens, Uprights = Uprights.Count, Partial = Uprights.Count(u => !u.Shoulders), Fitted = Uprights.Count > 0 && Uprights[0].Fit != null, Settings = Settings, Desk = Desk, Today = Today(now),
         };

@@ -28,6 +28,9 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
     readonly StackPanel tabs = new() { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new(Edge - 6, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
     readonly Puppet puppet = new() { Label = true };
     readonly Sketch figure;
+    readonly Sitter sitter = new();
+    /// <summary>The 3D person stands in for the giraffe on the Now page.</summary>
+    bool Human => route == "now" && view?.Settings.Buddy == "person";
     readonly string first;
 
     View? view;
@@ -60,7 +63,7 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
 
         puppet.Calm = Native.AnimationsOff();
         figure = new Sketch("Tallfred, a wooden push-puppet giraffe. Hold the blue base to make it flop.",
-            (g, cw, ch) => { puppet.Look = Look; puppet.Draw(g, 0, 0, cw, ch); }, dt => { puppet.Advance(dt); return puppet.Alive && figure!.Visibility == Visibility.Visible; });
+            (g, cw, ch) => { if (Human) { sitter.Look = Look; sitter.Person = view!.Settings; sitter.Draw(g, cw, ch); } else { puppet.Look = Look; puppet.Draw(g, 0, 0, cw, ch); } }, dt => { bool more = Human ? sitter.Advance(dt) : false; if (!Human) { puppet.Advance(dt); more = puppet.Alive; } return more && figure!.Visibility == Visibility.Visible; });
         Toy();
 
         root.RowDefinitions.Add(new() { Height = new(Bar) }); root.RowDefinitions.Add(new());
@@ -78,9 +81,9 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         root.ActualThemeChanged += (_, _) => Themed();
         root.Loaded += (_, _) => Themed();
         var blink = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        blink.Tick += (_, _) => { if (figure.Visibility == Visibility.Visible && AppWindow.IsVisible) { puppet.Blink(); figure.Wake(); } blink.Interval = TimeSpan.FromSeconds(puppet.NextBlink()); };
+        blink.Tick += (_, _) => { if (!Human && figure.Visibility == Visibility.Visible && AppWindow.IsVisible) { puppet.Blink(); figure.Wake(); } blink.Interval = TimeSpan.FromSeconds(puppet.NextBlink()); };
         blink.Start();
-        Closed += (_, _) => { leave?.Invoke(); blink.Stop(); wire.Finish(); };
+        Closed += (_, _) => { sitter.Dispose(); leave?.Invoke(); blink.Stop(); wire.Finish(); };
     }
 
     void Themed()
@@ -114,10 +117,13 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         hear?.Invoke(m);
     }
 
+    void Cheer() { puppet.Cheer(); sitter.Cheer(); figure.Wake(); }
+
     void Refresh()
     {
         if (view == null) return;
-        if (!heldUp && puppet.Set(view.Status is "away" or "paused" ? 0.12 : view.Tension, -view.Side)) figure.Wake();
+        if (Human) { sitter.Calm = puppet.Calm; if (sitter.Set(view)) figure.Wake(); }
+        else if (!heldUp && puppet.Set(view.Status is "away" or "paused" ? 0.12 : view.Tension, -view.Side)) figure.Wake();
         paint?.Invoke();
     }
 
@@ -152,7 +158,8 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
             case "player": PlayerPage(); break;
             default: route = "now"; NowPage(); break;
         }
-        Arrange(); Refresh(); figure.Wake();
+        figure.Beat = Human ? 0.045 : 0.015; figure.Most = Human ? 520 : double.MaxValue; AutomationProperties.SetName(figure.Children[0], Human ? "A 3D person who sits the way you are sitting" : "Tallfred, a wooden push-puppet giraffe. Hold the blue base to make it flop.");
+        Arrange(); Refresh(); figure.Paint(); figure.Wake();
     }
 
     void Arrange()
@@ -173,7 +180,7 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
 
     void Toy()
     {
-        string? Under(Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) { var p = e.GetCurrentPoint(figure).Position; return puppet.Hit((float)p.X, (float)p.Y); }
+        string? Under(Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) { var p = e.GetCurrentPoint(figure).Position; return Human ? null : puppet.Hit((float)p.X, (float)p.Y); }
         figure.PointerPressed += (_, e) => { if (Under(e) != "base") return; figure.CapturePointer(e.Pointer); puppet.Press(true); figure.Wake(); };
         void Let(object s, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) { puppet.Press(false); figure.Wake(); }
         figure.PointerReleased += Let; figure.PointerCaptureLost += Let;
@@ -274,8 +281,10 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         {
             t += (goal - t) * (puppet.Calm ? 1 : 1 - Math.Exp(-dt * 9));
             return Math.Abs(goal - t) > 0.004;
-        });
+        })
+        { Beat = 0.030 };
         foreach (var e in new FrameworkElement[] { sketch, say, acts, thread }) stage.Children.Add(e);
+        if (Human && view!.Settings.Mode == "camera") { Send(new ToHost { WatchPose = true }); leave = () => Send(new ToHost { WatchPose = false }); }      // look often while they can see themselves
         layout = () =>
         {
             double top = H - FloorH;
@@ -287,7 +296,9 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         {
             var v = view!; var (w, line, tension) = Mood();
             if (w != word) { word = w; AutomationProperties.SetName(sketch.Children[0], w); sketch.Paint(); }
-            goal = tension; if (Math.Abs(goal - t) > 0.004) sketch.Wake();
+            // A word this size needn't follow every breath.
+            if (Math.Abs(tension - goal) > 0.05 || tension is > 0.97 or < 0.05) goal = tension;
+            if (Math.Abs(goal - t) > 0.012) sketch.Wake();
             var kind = v.Bubble?.Kind;
             string next = v.Status == "paused" ? "" : kind == "break" ? "Break is due." : $"Next break in {Mins(v.NextBreakMs)} min.";
             if (say.Text != $"{line} {next}")
@@ -326,7 +337,7 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
             foreach (var b in v.Today.Beads.TakeLast(Math.Max(4, (int)((W - 100) / 25)))) beads.Children.Add(Bead(b.Type, 22));
             if (grew)
             {
-                puppet.Cheer(); figure.Wake();
+                Cheer();
                 if (!puppet.Calm) Slide(beads.Children[^1], new Vector3((float)W, 0, 0), Vector3.Zero, 0.7);
             }
         };
@@ -664,6 +675,7 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         list.Children.Add(Row(28, face, looks));
         Part("Tallfred");
         Item("Tallfred on the desktop", "A small Tallfred above your other windows. Drag it anywhere.", Switch(s.Companion, x => Save(s with { Companion = x })));
+        Item("Who keeps you company", "The person sits the way you sit, live. The giraffe slumps when you do.", Pick(s.Buddy, x => Save(s with { Buddy = x }), ("giraffe", "Tallfred the giraffe"), ("person", "3D person")));
         Item("Size on the desktop", "", Pick(s.Size, x => Save(s with { Size = x }), (0.7, "Small"), (1, "Medium"), (1.35, "Large")));
         Item("Sounds", "A soft wooden tock.", Switch(s.Sounds, x => Save(s with { Sounds = x })));
         Item("Start with Windows", "Opens quietly in the tray.", Switch(s.Autostart, x => Save(s with { Autostart = x })));
@@ -688,7 +700,7 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         void Place() { head.Measure(new(W * 0.55, 999)); Put(head, Edge, Above - head.DesiredSize.Height - 22, W * 0.55); }
         act = Button("Pull the string", "Main", () =>
         {
-            puppet.Set(1); puppet.Cheer(); figure.Wake();
+            puppet.Set(1); Cheer();
             head.Text = "How should\nTallfred follow you?"; stage.Children.Remove(say); stage.Children.Remove(act);
             Button Choice(string name, string about, string mode)
             {
@@ -717,11 +729,11 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         const string how = "Look at the screen you work on, not the camera. Hips back, crown floating up. Tall but comfortable.";
         // Upright first, then one for each other screen, then this person's own slouch. "add" and "slouch" do one part alone.
         bool add = learnWhat == "add", slouch = learnWhat == "slouch", alone = add || slouch; int learned = add ? Math.Max(1, view!.Uprights) : 0; bool partial = false;
-        float[]? target = null, smooth = null; var seen = DateTime.MinValue; DateTime? holding = null; bool keep = false;
+        float[]? target = null; var seen = DateTime.MinValue; DateTime? holding = null; bool keep = false;
         var head = Headline(slouch ? "Now slump\nlike you do" : add ? "Show Tallfred\nanother way" : "Show Tallfred\nyour upright"); var say = Text("", "Lead"); AutomationProperties.SetLiveSetting(say, AutomationLiveSetting.Polite);
         var hold = Button(slouch ? "This is my slouch" : add ? "Learn this position" : "This is my upright", "Main", () => { }); hold.IsEnabled = false;
         Button later = null!; later = Button("Later", "Quiet", () => { if (partial) Next(); else if (add || slouch) Go(slouch && !alone ? "now" : "settings"); else if (learned > 0) Slump(); else Go("now"); }); var acts = Row(10, hold, later);
-        void Finish() { Go("now"); puppet.Cheer(); figure.Wake(); }
+        void Finish() { Go("now"); Cheer(); }
         void Ask(string title, string yes, string no)
         {
             head.Text = title; hold.Content = yes; AutomationProperties.SetName(hold, yes); later.Content = no; AutomationProperties.SetName(later, no);
@@ -733,24 +745,23 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
             if (add) Finish(); else if (learned >= view!.Screens) Slump(); else Ask("Use another\nscreen?", "Learn this one too", "Done");
         }
         void Slump() { slouch = true; Ask("Now slump\nlike you do", "This is my slouch", "Skip"); }
-        var mirror = new Sketch("An outline of your head and shoulders", (g, w, h) =>
+        // Themselves, in 3D. Until an upright is known it can only follow the head and shoulders; after that it follows the slouch too.
+        var me = new Sitter { Person = view!.Settings, Calm = puppet.Calm, Shot = new(-14, 7, 1.24f, 0, 0.84f, 0.06f) }; Sketch mirror = null!;
+        mirror = new Sketch("A 3D person who sits the way you are sitting", (g, w, h) =>
         {
-            if (smooth == null || (DateTime.Now - seen).TotalSeconds > 1.5) return;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            double k = Math.Min(w, h) * 1.5;            // mirrored, like a mirror
-            PointF P(int i) => new((float)(w / 2 + (0.5 - smooth[i * 2]) * k), (float)(h / 2 + (smooth[i * 2 + 1] - 0.5) * k));
-            PointF a = P(3), b = P(4), s = P(5), t = P(6), m = new((s.X + t.X) / 2, (s.Y + t.Y) / 2), c = new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
-            float r = Math.Max(14, (float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) * 0.62f);
-            void Box(System.Drawing.Color col, float x, float y, float bw, float bh, float rad) { using var br = new System.Drawing.SolidBrush(col); g.FillRoundedRectangle(br, new RectangleF(x, y, bw, bh), new SizeF(rad * 2, rad * 2)); }
-            using (var pen = new Pen(Look.Gold, r * 0.75f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, s, t);
-            for (int i = 0; i < 4; i++) { float u = (i + 0.5f) / 4; Box(i % 2 == 1 ? Look.Gold : Look.Coral, m.X + (c.X - m.X) * u - r * 0.42f, m.Y + (c.Y + r * 0.8f - m.Y) * u - r * 0.14f, r * 0.84f, r * 0.28f, r * 0.13f); }
-            Box(Look.Gold, c.X - r * 0.85f, c.Y - r * 1.15f, r * 1.7f, r * 2.2f, r * 0.75f);
-            if (holding is { } from) using (var pen = new Pen(Look.Cobalt, 7) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(pen, c.X - r * 1.75f, c.Y - r * 1.75f, r * 3.5f, r * 3.5f, -90, (float)Math.Clamp((DateTime.Now - from).TotalSeconds / 3.5, 0.01, 1) * 360);
-        }, _ =>
+            me.Look = Look; me.Draw(g, w, h);
+            if (holding is not { } from) return;
+            var (at, size) = me.Head(w, h); float r = size * 0.85f; g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var pen = new Pen(Look.Gold, 7) { StartCap = LineCap.Round, EndCap = LineCap.Round }; g.DrawArc(pen, at.X - r, at.Y - r, r * 2, r * 2, -90, (float)Math.Clamp((DateTime.Now - from).TotalSeconds / 3.5, 0.01, 1) * 360);
+        }, dt => me.Advance(dt) || holding != null)
+        { Beat = 0.045, Most = 520 };
+        mirror.Unloaded += (_, _) => me.Dispose();
+        void Follow()
         {
-            if (target != null) { if (smooth == null) smooth = [.. target]; else for (int i = 0; i < smooth.Length; i++) smooth[i] += (target[i] - smooth[i]) * 0.2f; }
-            return true;
-        });
+            bool here = view!.Sensor == "ok" && (DateTime.Now - seen).TotalSeconds < 1.5; me.Shot = me.Shot with { Yaw = slouch ? -40 : -14 };
+            bool moved = !here || target == null ? me.Set((Features?)null) : slouch && view.Live != null ? me.Set(view) : me.Set(Posture.Read([.. Enumerable.Range(0, Posture.Points).Select(k => new Point3(target[k * 2], target[k * 2 + 1], 1))]));
+            if (moved) mirror.Wake();
+        }
         foreach (var e in new FrameworkElement[] { mirror, head, say, acts }) stage.Children.Add(e);
         layout = () =>
         {
@@ -759,23 +770,23 @@ sealed partial class MainWindow : Microsoft.UI.Xaml.Window
         };
         paint = () =>
         {
-            if (holding != null) return;
+            Follow(); if (holding != null) return;
             bool ok = view!.Sensor == "ok", visible = ok && (DateTime.Now - seen).TotalSeconds < 1.5;
             hold.IsEnabled = visible;
             if (keep && visible) return;
             keep = false;
             string s = !ok ? view.Sensor is "starting" or "off" ? "Starting the camera. The first time takes a few seconds." : Trouble(view.Sensor)
                 : !visible ? "Tallfred can’t see you yet. Get your head and both shoulders in the camera’s view. It can stand to one side."
-                : slouch ? "Look at your main screen and sit the way you do at the end of a long day. Tallfred learns where to draw the line for you."
+                : slouch ? "Look at your main screen and slump the way you do at the end of a long day."
                 : add && !partial ? "Stand, or sit the other way you work, and look at your screen. Tallfred will accept that as upright too."
                 : partial ? "Tallfred can’t see both shoulders when you look here, so it will only notice you sliding down or leaning in. Tilt the camera or sit back a little to do better."
                 : learned == 0 ? how : "Look at your other screen the way you usually do. Then turning to it won’t count as a slouch.";
             if (say.Text != s) say.Text = s;
         };
-        hold.Click += (_, _) => { holding = DateTime.Now; hold.IsEnabled = false; say.Text = "Hold it there and breathe normally."; Send(new ToHost { Calibrate = true, Another = learned > 0, Again = partial, Slouch = slouch }); };
+        hold.Click += (_, _) => { holding = DateTime.Now; mirror.Wake(); hold.IsEnabled = false; say.Text = "Hold it there and breathe normally."; Send(new ToHost { Calibrate = true, Another = learned > 0, Again = partial, Slouch = slouch }); };
         hear = m =>
         {
-            if (m.Pose is { } p) { if (p.Length > 0) { target = p; seen = DateTime.Now; } }
+            if (m.Pose is { } p) { if (p.Length > 0) { target = p; seen = DateTime.Now; } Follow(); }
             if (m.Calibrated is not { } done) return;
             holding = null;
             if (done)

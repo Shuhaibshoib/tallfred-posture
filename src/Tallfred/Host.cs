@@ -163,7 +163,7 @@ sealed class Host(string? framesFile)
                 () => framesFile != null ? Task.FromResult<IFrames>(new FileFrames(framesFile)) : CameraFrames.Open(id),
                 s => Post(() => { if (me == watcher) CameraSays(s); }),
                 p => Post(() => { if (me == watcher) Saw(p); }))
-            { Eager = watching || learning != null };
+            { Eager = watching || learning != null, Mirrored = Mirrored };
         }
         Tell();
     }
@@ -214,6 +214,7 @@ sealed class Host(string? framesFile)
 
     bool watching;
     static float Sure(Point3[] p) => Math.Min(p[0].V, (p[3].V + p[4].V) / 2);
+    bool Mirrored => day.Settings is { Buddy: "person", Companion: true };
     void Saw(Point3[]? p)
     {
         var f = p == null ? null : Posture.Read(p);
@@ -325,9 +326,10 @@ sealed class Host(string? framesFile)
     void SyncOverlay()
     {
         bool want = day.Settings is { Companion: true, Mode: not null };
-        if (want && overlay == null) overlay = new Overlay(anchor, DarkMode(), day.Settings.Size, OverlaySays);
+        if (want && overlay == null) overlay = new Overlay(anchor, DarkMode(), day.Settings, OverlaySays);
         else if (!want && overlay != null) { anchor = overlay.Anchor; overlay.Dispose(); overlay = null; }
-        else if (overlay != null) overlay.Size = day.Settings.Size;
+        else overlay?.Dress(day.Settings);
+        if (watcher != null) watcher.Mirrored = Mirrored;
     }
 
     void OverlaySays(string what)

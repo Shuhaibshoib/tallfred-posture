@@ -1,11 +1,10 @@
-The first public release of **Tallfred, the posture giraffe**: a free posture reminder and slouch detector for Windows 11.
+**New: a 3D person who mirrors you live.** In Settings, under *Who keeps you company*, swap the giraffe for a 3D person who leans, turns and slumps as you do, and leaves an empty chair when you walk away. The person also shows you live while you teach Tallfred your upright and your slouch.
 
-- A push-puppet giraffe on your desktop slumps when you do, and sits up when you do
-- Learns your own upright and your own slouch, for one, two, three or more screens, with the camera on either side, or without a camera
-- 3D guides show how to fix what he noticed, plus short movement breaks, standing or seated only
-- Chair, desk and screen heights to try for your height
-- No account and no networking code. Pictures are never saved, shown or sent.
+- It mirrors you as a mirror would: your left is on the left
+- The part of your posture that has slipped turns red, and he turns green for a moment when you sit back up
+- While you sit still, it used about 2% of one processor core in tests, against 1% for the giraffe. It uses more while you move, and most with the Now page open
+- Windows now shows a publisher for Tallfred in its list of apps
 
-**To install,** download and run `Tallfred-Setup-1.0.0.exe` below. It isn't code-signed yet, so Windows may say it protected your PC: choose *More info*, then *Run anyway*. The `.sha256` file lets you check the download, and `gh attestation verify` shows it was built from this repository.
+One webcam can't see your whole body. The person's head and trunk follow you; the arms and legs are only drawn to complete the picture.
 
-**Good to know:** tried on a real webcam at one desk so far. Three screens, docking, seated movements and learning your slouch are tested in software only. A [desk report](../../issues/new/choose) would help a lot. Tallfred isn't medical advice.
+**To install,** download and run the `Tallfred-Setup` file below. It isn't code-signed yet, so Windows may say it protected your PC: choose *More info*, then *Run anyway*. Your settings and history are kept. The `.sha256` file lets you check the download.
