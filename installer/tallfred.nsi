@@ -46,6 +46,8 @@ Section
   !insertmacro CloseTallfred
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
+  ; Installed by 1.1.0 and earlier, no longer used
+  Delete "$INSTDIR\Microsoft.WindowsAppRuntime.Bootstrap.Net.dll"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Tallfred.lnk" "$INSTDIR\Tallfred.exe"
   CreateShortcut "$DESKTOP\Tallfred.lnk" "$INSTDIR\Tallfred.exe"

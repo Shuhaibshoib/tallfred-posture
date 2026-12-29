@@ -15,7 +15,21 @@ Start-Process "$app\Tallfred.exe" @('--quit', '--data', "`"$scratch`"") -Wait
 if (-not $p.WaitForExit(10000)) { throw 'It did not quit.' }
 Get-Content "$scratch\tallfred.log"
 if (Select-String -Path "$scratch\tallfred.log" -Pattern ' error ' -Quiet) { throw 'It logged an error.' }
+
+# Now with the window, which needs the Windows App Runtime that Tallfred brings along.
+$p = Start-Process "$app\Tallfred.exe" @('--data', "`"$scratch`"") -PassThru
+Start-Sleep 15
+$parts = @(Get-Process Tallfred -ErrorAction SilentlyContinue)
+if ($parts | Where-Object MainWindowTitle -match 'could not be started') { throw 'The window could not start.' }
+$xaml = @($parts | ForEach-Object { $_.Modules } | Where-Object ModuleName -eq 'Microsoft.UI.Xaml.dll')
+if ($parts.Count -ne 2 -or $xaml.Count -ne 1) { throw "The window did not open ($($parts.Count) parts running)." }
+if ($xaml[0].FileName -notlike "$app\*") { throw "The window uses another copy of the runtime: $($xaml[0].FileName)" }
+Start-Process "$app\Tallfred.exe" @('--quit', '--data', "`"$scratch`"") -Wait
+if (-not $p.WaitForExit(10000)) { throw 'It did not quit with its window open.' }
+Start-Sleep 2
+if (Get-Process Tallfred -ErrorAction SilentlyContinue) { throw 'The window stayed open.' }
+if (Select-String -Path "$scratch\tallfred.log" -Pattern ' error ' -Quiet) { Get-Content "$scratch\tallfred.log"; throw 'It logged an error with its window open.' }
 Start-Process "$app\Uninstall.exe" '/S' -Wait
 for ($i = 0; $i -lt 40 -and (Test-Path $app); $i++) { Start-Sleep -Milliseconds 500 }
 if ((Test-Path $app) -or (Test-Path $key)) { throw 'Something was left behind after uninstalling.' }
-'Installed, ran, quit and uninstalled cleanly.'
+'Installed, ran, opened its window, quit and uninstalled cleanly.'

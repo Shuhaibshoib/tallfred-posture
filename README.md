@@ -16,7 +16,7 @@
 Tallfred is a wooden push-puppet giraffe who lives in the corner of your screen. He watches how you sit through your webcam and tells you when you slouch, lean in, or crane your neck, or simply reminds you to move if you'd rather not use a camera. Most reminders are easy to dismiss without noticing. A giraffe folding up next to your spreadsheet is not.
 
 - **Private.** No account, no cloud, no networking code at all. Pictures are never saved, shown or sent.
-- **Light.** A 17 MB installer. With the camera on it used about 95 MB of memory and 3% of one processor core on the test PC. No graphics card needed.
+- **Light.** A 31 MB installer that needs nothing else. With the camera on, the giraffe used about 95 MB of memory and 3% of one processor core on the test PC. The live 3D person used about 10% with the window open. No graphics card needed.
 - **Yours.** He learns your own upright and your own slouch, so your height, build, chair and camera angle don't matter.
 - **Live.** Prefer people to giraffes? Swap him for a 3D person who sits the way you sit, as you move: leaning, turning, slumping, or an empty chair when you leave.
 - **Clear.** A 3D figure shows how to fix exactly what Tallfred noticed, step by step.
@@ -29,7 +29,7 @@ Tallfred is a wooden push-puppet giraffe who lives in the corner of your screen.
 1. Download **Tallfred-Setup** from the [latest release](../../releases/latest) and run it. It installs for you only and needs no admin rights.
 2. Pull the string, choose with or without the camera, and show Tallfred your upright.
 
-You need 64-bit Windows 11. Tallfred isn't code-signed yet, so Windows may show **"Windows protected your PC"**. Choose *More info*, then *Run anyway*, or [build it yourself](CONTRIBUTING.md). Each release is built by GitHub from the code here, with a checksum. Tallfred uses Microsoft's Windows App Runtime and offers the download if your PC doesn't have it.
+You need 64-bit Windows 11. Tallfred isn't code-signed yet, so Windows may show **"Windows protected your PC"**. Choose *More info*, then *Run anyway*, or [build it yourself](CONTRIBUTING.md). Each release is built by GitHub from the code here, with a checksum.
 
 ## It fits you and your desk
 

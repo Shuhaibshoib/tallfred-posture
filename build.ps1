@@ -1,6 +1,6 @@
 # Builds Tallfred and its installer. Needs the .NET 10 SDK; the installer step also needs NSIS (makensis).
 $ErrorActionPreference = 'Stop'
-$version = '1.1.0'
+$version = '1.1.1'
 $work = "$env:LOCALAPPDATA\tallfred-build"
 $app = "$work\publish-$version"
 $dotnet = "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe"; if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
