@@ -7,6 +7,8 @@
 **A free, open-source posture reminder and slouch detector for Windows 11.**
 **He slumps when you do, and sits up when you do.**
 
+[![Build](https://github.com/Shuhaibshoib/tallfred-posture/actions/workflows/build.yml/badge.svg)](https://github.com/Shuhaibshoib/tallfred-posture/actions/workflows/build.yml) [![Latest release](https://img.shields.io/github/v/release/Shuhaibshoib/tallfred-posture?color=F2B01E)](https://github.com/Shuhaibshoib/tallfred-posture/releases/latest) [![MIT licence](https://img.shields.io/github/license/Shuhaibshoib/tallfred-posture?color=2F55E0)](LICENSE)
+
 [**Download**](../../releases/latest) · [How it works](#how-it-works) · [Fits your desk](#it-fits-you-and-your-desk) · [Privacy](PRIVACY.md) · [Help out](CONTRIBUTING.md)
 
 </div>
