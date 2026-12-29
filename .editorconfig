@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,ps1}]
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,xaml,yml,json}]
+indent_style = space
+indent_size = 2
+
+[*.cs]
+# Short, related statements may share a line, and columns may be lined up.
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+csharp_space_around_declaration_statements = ignore

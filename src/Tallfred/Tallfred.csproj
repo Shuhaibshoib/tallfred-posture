@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Tallfred</AssemblyName>
+    <RootNamespace>Tallfred</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\tallfred.ico</ApplicationIcon>
+    <AssemblyTitle>Tallfred</AssemblyTitle>
+    <Description>A push puppet that sits up when you do.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+
+    <!-- WinUI 3, using the Windows App Runtime that is shared by every app on the PC -->
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Only the window needs that runtime, so only the window loads it (see Program.cs) -->
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+
+    <!-- Small and quiet -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <!-- Only the WinUI parts of the Windows App SDK, not its AI, search and widget libraries -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <ProjectReference Include="..\Tallfred.Core\Tallfred.Core.csproj" />
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSE;..\..\licenses\*" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Left out of the finished app: debugging tools, networking, and parts of WinUI Tallfred never touches -->
+  <Target Name="Lighten" AfterTargets="Publish">
+    <ItemGroup>
+      <Dead Include="$(PublishDir)createdump.exe;$(PublishDir)mscordaccore*.dll;$(PublishDir)mscordbi.dll;$(PublishDir)Microsoft.DiaSymReader*.dll;$(PublishDir)msquic.dll;$(PublishDir)*.lib;$(PublishDir)*.pdb" />
+      <Dead Include="$(PublishDir)onnxruntime_providers_shared.dll;$(PublishDir)clrgc.dll;$(PublishDir)WebView2Loader.dll;$(PublishDir)clrgcexp.dll;$(PublishDir)clretwrc.dll" />
+    </ItemGroup>
+    <Delete Files="@(Dead)" />
+  </Target>
+</Project>

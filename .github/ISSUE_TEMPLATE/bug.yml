@@ -1,0 +1,17 @@
+name: Bug
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to repeat it }
+  - type: textarea
+    id: log
+    attributes: { label: "The end of %APPDATA%\\Tallfred\\tallfred.log", description: "It holds times, camera changes and errors. An error can include your Windows user name in a file path, so check before posting.", render: text }
+  - type: input
+    id: version
+    attributes: { label: Versions of Tallfred and Windows }

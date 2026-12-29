@@ -1,0 +1,21 @@
+name: Desk report
+description: How well does Tallfred work at your desk?
+labels: [desk report]
+body:
+  - type: dropdown
+    id: screens
+    attributes: { label: How many screens do you use?, options: ["1", "2", "3", "More"] }
+    validations: { required: true }
+  - type: dropdown
+    id: camera
+    attributes: { label: Where is the camera?, options: [Straight ahead, To the left, To the right, Below eye level, Above eye level, No camera] }
+    validations: { required: true }
+  - type: textarea
+    id: right
+    attributes: { label: What did Tallfred get right?, description: "Please don't post pictures of yourself." }
+  - type: textarea
+    id: wrong
+    attributes: { label: What did it get wrong or miss?, description: "Your daily counts are in %APPDATA%\\Tallfred\\tallfred.json under days. Paste them if you like: they hold numbers only." }
+  - type: input
+    id: version
+    attributes: { label: Version of Tallfred }

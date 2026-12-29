@@ -1,0 +1,11 @@
+name: Idea
+description: Something Tallfred could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What are you trying to do, and what gets in the way? }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: Your idea, description: "Tallfred stays light and private, so nothing that needs a network connection or runs all the time." }

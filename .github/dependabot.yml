@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories: ["/src/Tallfred", "/src/Tallfred.Core", "/test/Tallfred.Tests"]
+    schedule: { interval: monthly }
+    groups: { packages: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
