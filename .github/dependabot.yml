@@ -4,6 +4,7 @@ updates:
     directories: ["/src/Tallfred", "/src/Tallfred.Core", "/test/Tallfred.Tests"]
     schedule: { interval: monthly }
     groups: { packages: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "System.*", update-types: ["version-update:semver-major"] }, { dependency-name: "Microsoft.Win32.*", update-types: ["version-update:semver-major"] }]        # these follow the .NET version
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
